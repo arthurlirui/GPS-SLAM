@@ -54,7 +54,10 @@ FetchContent_MakeAvailable(nlohmann_json nanoflann cxxopts)
 FetchContent_Declare(glm
     URL https://github.com/g-truc/glm/archive/refs/tags/1.0.1.zip
 )
-FetchContent_MakeAvailable(glm)
+FetchContent_Declare(pybind11
+    URL https://github.com/pybind/pybind11/archive/refs/tags/v2.13.6.zip
+)
+FetchContent_MakeAvailable(glm pybind11)
 
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build, options are: Debug Release RelWithDebInfo MinSizeRel." FORCE)
@@ -77,7 +80,15 @@ else()
     endif()
     if(NOT OPENSPLAT_MAX_CUDA_COMPATIBILITY)
         if(NOT CMAKE_CUDA_ARCHITECTURES)
-            SET(CMAKE_CUDA_ARCHITECTURES 70;75;80)
+            execute_process(COMMAND "${CUDAToolkit_NVCC_EXECUTABLE}" --list-gpu-arch
+                OUTPUT_VARIABLE LIST_GPU_ARCH
+                ERROR_QUIET)
+            if (LIST_GPU_ARCH MATCHES "compute_120")
+                set(CMAKE_CUDA_ARCHITECTURES 75;80;86;89;90;120)
+                message(STATUS "Detected compute_120 support for RTX 50-series (e.g. 5090D).")
+            else()
+                set(CMAKE_CUDA_ARCHITECTURES 70;75;80;86;89;90)
+            endif()
         endif()
     else()
         # Build for maximum compatibility
@@ -280,3 +291,32 @@ if (MSVC)
 endif (MSVC)
 
 add_compile_definitions(GLOG_USE_GLOG_EXPORT)
+
+##############################################################
+#####################   python binding module
+pybind11_add_module(gps_slam_cpp python/bindings/gps_slam_pybind.cpp ${OURS_SRC_FILES} ${SLAM_SRC_FILES})
+set_property(TARGET gps_slam_cpp PROPERTY CXX_STANDARD 17)
+target_link_libraries(gps_slam_cpp PUBLIC
+        gsplat
+        Eigen3::Eigen
+        indicators::indicators
+        tinyply
+        tensorboard_logger
+        libyaml-cpp.a
+        ${Protobuf_LIBRARIES}
+        InputSource
+        ITMLib
+        MiniSlamGraphLib
+        ORUtils
+        FernRelocLib
+        cuda
+        ${NVML_LIBRARY}
+        ${OPENGL_LIBRARY}
+        glut
+)
+target_include_directories(gps_slam_cpp PRIVATE
+    ${PROJECT_SOURCE_DIR}/include
+    ${PROJECT_SOURCE_DIR}/slam
+    ${PROJECT_SOURCE_DIR}/gsplat
+    ${PROJECT_SOURCE_DIR}/InfiniTAM
+)

@@ -48,6 +48,22 @@ cmake ..
 make -j64
 ```
 
+### 1.4 Python 3.11 binding (C++ backend)
+We provide a `pybind11` wrapper so you can run the C++ pipeline from Python 3.11.
+```
+# build in the same way as above
+mkdir -p build && cd build
+cmake ..
+make -j64
+
+# run with python 3.11
+PYTHONPATH=$PWD:$PWD/../python python3.11 ../python/run_slam.py ../configs/release/replica/office0.yaml
+```
+The generated extension module is `build/gps_slam_cpp*.so`, and high-level Python API is under `python/gps_slam/`.
+
+### 1.5 NVIDIA RTX 5090D support
+CMake now auto-detects whether current `nvcc` supports `compute_120` and, if available, enables architecture 120 (Blackwell / RTX 50 series, including 5090D) for higher performance. If not available, it falls back to a broad architecture set compatible with older GPUs.
+
 ## 2. Dataset Preparation
 ### 2.1 Directory structure
 All the datasets should be placed in the `data` folder. 
